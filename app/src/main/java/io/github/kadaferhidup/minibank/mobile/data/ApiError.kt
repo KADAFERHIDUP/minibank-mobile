@@ -1,5 +1,6 @@
 package io.github.kadaferhidup.minibank.mobile.data
 
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import retrofit2.HttpException
 import java.io.IOException
@@ -17,6 +18,14 @@ class ApiError(
 ) : Exception(message) {
 
     val isUnauthorized: Boolean get() = httpStatus == 401 && code != "INVALID_CREDENTIALS"
+
+    /**
+     * true kalau server sudah PASTI menolak permintaan ini (saldo kurang, limit, rekening beku, dsb).
+     * Untuk jaringan putus, timeout, 5xx dari server atau proxy, jawaban yang tidak bisa dibaca, dan bentrok
+     * proses, hasilnya belum pasti: transaksi bisa saja sudah tercatat di server.
+     */
+    val isDefiniteRejection: Boolean
+        get() = httpStatus != null && httpStatus in 400..499 && code !in setOf("CONCURRENT_UPDATE", "TOO_MANY_ATTEMPTS")
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -39,7 +48,7 @@ class ApiError(
             "DESTINATION_INVALID" to "Nomor rekening tujuan tidak valid.",
             "ACCOUNT_NOT_FOUND" to "Rekening tidak ditemukan.",
             "ACCOUNT_LIMIT_REACHED" to "Kamu sudah punya jumlah rekening maksimal.",
-            "IDEMPOTENCY_KEY_REUSED" to "Transaksi ini sudah pernah dikirim dengan isi berbeda. Mulai transfer baru.",
+            "IDEMPOTENCY_KEY_REUSED" to "Percobaan sebelumnya ternyata sudah tercatat dengan isi berbeda. Cek mutasi dulu sebelum mengirim lagi.",
             "CONCURRENT_UPDATE" to "Ada transaksi lain yang sedang diproses. Coba lagi.",
         )
 
@@ -53,6 +62,8 @@ class ApiError(
                 "Server lama merespons. Server demo mungkin sedang bangun dari tidur, coba lagi sebentar.",
             )
             is IOException -> ApiError("NETWORK", "Tidak ada koneksi ke server. Periksa internet kamu.")
+            // halaman HTML dari hosting (misalnya server sedang bangun), bukan jawaban MiniBank
+            is SerializationException -> ApiError("BAD_RESPONSE", "Server sedang bersiap. Tunggu sebentar lalu coba lagi.")
             else -> ApiError("UNKNOWN", "Terjadi kesalahan. Coba lagi.")
         }
 
@@ -68,7 +79,9 @@ class ApiError(
                 else -> "HTTP_$status"
             }
             // Pesan `detail` dari server sudah berbahasa Indonesia, jadi diutamakan.
-            val message = problem?.detail?.takeIf { it.isNotBlank() }
+            // pesan server untuk kunci terpakai bersifat teknis, jadi pakai pesan yang menjelaskan langkahnya
+            val message = (if (code == "IDEMPOTENCY_KEY_REUSED") messages[code] else null)
+                ?: problem?.detail?.takeIf { it.isNotBlank() }
                 ?: messages[code]
                 ?: when (status) {
                     401 -> "Sesi kamu sudah berakhir. Silakan masuk lagi."

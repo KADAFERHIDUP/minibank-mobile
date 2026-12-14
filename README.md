@@ -13,14 +13,14 @@ Aplikasi Android mobile banking untuk [MiniBank API](https://github.com/KADAFERH
 | Masuk / Buka rekening | Validasi per kolom sama dengan aturan server, pesan galat per kolom dari respons `fields` API |
 | Beranda | Kartu rekening dengan tombol sembunyikan saldo dan salin nomor, aksi cepat (Transfer, Mutasi, Terima), 5 transaksi terakhir, tarik untuk muat ulang |
 | Transfer | Empat langkah: cek nama penerima → nominal → konfirmasi dengan PIN → struk |
-| Mutasi | Filter 7 / 30 / 90 hari, ringkasan uang masuk dan keluar, dikelompokkan per hari |
-| Akun | Profil, daftar rekening (maks. 3), buka rekening baru, keluar |
+| Mutasi | Filter 7 / 30 / 90 hari, ringkasan uang masuk dan keluar, dikelompokkan per hari; ketuk baris untuk detail dan salin nomor referensi |
+| Akun | Profil, daftar rekening (batas dari server), buka rekening baru, keluar (token ikut dicabut di server) |
 
 ## Keputusan desain
 
 | Masalah | Solusinya di aplikasi |
 |---|---|
-| Tombol kirim kepencet dua kali, atau koneksi putus lalu dikirim ulang | Satu niat transfer memakai satu **`Idempotency-Key`** (UUID dibuat saat masuk langkah konfirmasi). Kirim ulang memakai kunci yang sama, jadi saldo terpotong sekali. Kunci baru hanya dibuat kalau tujuan atau nominal diubah, atau transfer ditolak karena aturan (saldo, limit). Kalau server menjawab `Idempotent-Replayed: true`, struk memberi tahu bahwa transfer itu sudah tercatat. |
+| Tombol kirim kepencet dua kali, koneksi putus, atau proxy hosting menjawab 502/504 padahal transfer sudah tercatat | Satu niat transfer memakai satu **`Idempotency-Key`**. Kunci yang sama dipakai ulang sampai transfer **berhasil** atau **ditolak pasti** oleh server (galat 4xx aturan bank). Jaringan putus, timeout, 5xx, bentrok proses, dan halaman HTML dari hosting dianggap *belum pasti*, jadi kunci tidak diganti dan saldo tidak mungkin terpotong dua kali. Mengubah nominal setelah percobaan yang belum pasti tetap memakai kunci lama, sehingga server menolak (`IDEMPOTENCY_KEY_REUSED`) alih-alih memotong saldo lagi. |
 | Nominal uang meleset karena `Double` | Saldo dibaca sebagai **`BigDecimal`** lewat serializer khusus; nominal transfer dikirim sebagai rupiah bulat (`Long`). |
 | Token tertinggal di HP | Token **hanya di memori**, tidak disimpan ke penyimpanan. Aplikasi ditutup = harus masuk lagi. |
 | HP ditinggal dalam keadaan terbuka | Aplikasi di latar belakang lebih dari **5 menit** otomatis keluar. |
@@ -29,7 +29,9 @@ Aplikasi Android mobile banking untuk [MiniBank API](https://github.com/KADAFERH
 | Saldo terlihat di tangkapan layar / daftar aplikasi terakhir | `FLAG_SECURE` di jendela aplikasi. |
 | Salah ketik nomor rekening tujuan | Digit pemeriksa **Luhn** dicek di aplikasi (algoritma sama dengan generator di server), lalu nama penerima dicek ke server sebelum nominal diisi. |
 | Lalu lintas tidak terenkripsi | `network_security_config` hanya mengizinkan HTTPS (kecuali `10.0.2.2` untuk server lokal di emulator). Backup data aplikasi dimatikan. |
-| Server demo tidur | Timeout baca 90 detik, dan layar masuk menampilkan pesan "membangunkan server" kalau respons lebih dari 6 detik. |
+| Server demo tidur | Timeout baca 90 detik, layar masuk menampilkan pesan "membangunkan server" kalau respons lebih dari 6 detik, dan halaman "server sedang bangun" dari hosting dikenali sebagai status belum pasti. |
+| Angka limit berbeda antara aplikasi dan server | Batas transfer dan jumlah rekening dibaca dari `GET /api/limits`; angka bawaan hanya dipakai sampai data server terbaca. |
+| Token masih berlaku setelah keluar | Keluar langsung menghapus sesi di HP, lalu `POST /api/auth/logout` mencabut token di server di latar belakang. |
 
 ## Struktur
 
@@ -45,10 +47,14 @@ app/src/main/java/io/github/kadaferhidup/minibank/mobile
 └── ui/theme/        warna dan tipografi, sama dengan versi web MiniBank
 ```
 
-## Menjalankan
+## Menjalankan di Android Studio
 
-1. Buka folder proyek di **Android Studio** (Ladybug atau lebih baru), tunggu Gradle sync.
-2. Jalankan ke emulator atau HP (Android 8.0 / API 26 ke atas).
+1. Clone repo: `git clone https://github.com/KADAFERHIDUP/minibank-mobile.git`, atau **File → New → Project from Version Control** di Android Studio.
+2. Buka foldernya (**File → Open**), lalu tunggu **Gradle sync** selesai. Pertama kali butuh beberapa menit karena mengunduh dependensi.
+3. Kalau Android Studio menawarkan *AGP Upgrade Assistant*, boleh dilewati; proyek ini sudah teruji dengan versi yang tercatat di `gradle/libs.versions.toml`.
+4. Siapkan perangkat: **Device Manager → Create Virtual Device** (misalnya Pixel 8, API 34/35), atau HP Android 8.0+ dengan *USB debugging* aktif.
+5. Pilih konfigurasi **app** lalu tekan **Run ▶** (Shift+F10).
+6. Masuk atau daftar akun baru. Permintaan pertama bisa butuh sekitar satu menit karena server demo bangun dari tidur.
 
 Secara bawaan aplikasi memakai server demo `https://minibank-465d7.containers.snapdeploy.app/`. Server ini tidur setelah 15 menit tanpa pengunjung, jadi permintaan pertama bisa butuh sekitar satu menit.
 

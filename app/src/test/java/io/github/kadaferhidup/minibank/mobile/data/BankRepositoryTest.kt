@@ -11,6 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.math.BigDecimal
+import java.util.concurrent.TimeUnit
 
 /** Menguji lapisan data terhadap server tiruan yang meniru respons MiniBank API. */
 class BankRepositoryTest {
@@ -111,5 +112,47 @@ class BankRepositoryTest {
         val err = repo.login("a@b.id", "salah").exceptionOrNull() as ApiError
         assertEquals("INVALID_CREDENTIALS", err.code)
         assertNull(session.logoutReason.value)
+    }
+
+    @Test
+    fun limitsAreReadFromServer() = runTest {
+        session.start("t")
+        server.enqueue(json(200, """{"minTransfer":20000,"maxPerTransaction":25000000,"dailyTransfer":75000000,"maxAccountsPerUser":2}"""))
+        val l = repo.limits().getOrThrow()
+        assertEquals(0, BigDecimal("20000").compareTo(l.minTransfer))
+        assertEquals(2, l.maxAccountsPerUser)
+        assertEquals("Minimal transfer Rp20.000", Validation.amount(10_000, null, l))
+    }
+
+    @Test
+    fun logoutEndsSessionAtOnceAndRevokesTokenOnServer() = runTest {
+        session.start("tok-123")
+        server.enqueue(MockResponse().setResponseCode(204))
+        repo.logout()
+        assertNull(session.token.value) // langsung keluar, tidak menunggu server
+        val req = server.takeRequest(5, TimeUnit.SECONDS)!!
+        assertEquals("/api/auth/logout", req.path)
+        assertEquals("Bearer tok-123", req.getHeader("Authorization"))
+    }
+
+    @Test
+    fun onlyClear4xxRejectionsAllowANewIdempotencyKey() = runTest {
+        session.start("t")
+        server.enqueue(json(422, """{"status":422,"code":"INSUFFICIENT_BALANCE","detail":"Saldo tidak cukup"}"""))
+        server.enqueue(json(502, """<html>Bad gateway</html>"""))
+        server.enqueue(json(409, """{"status":409,"code":"CONCURRENT_UPDATE","detail":"Coba lagi"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setHeader("Content-Type", "text/html").setBody("<html>Container is sleeping</html>"))
+        val req = TransferRequest("1012345672", "1098765439", 50_000, null, "246810")
+
+        val rejected = repo.transfer("k", req).exceptionOrNull() as ApiError
+        val gateway = repo.transfer("k", req).exceptionOrNull() as ApiError
+        val busy = repo.transfer("k", req).exceptionOrNull() as ApiError
+        val sleeping = repo.transfer("k", req).exceptionOrNull() as ApiError
+
+        assertTrue(rejected.isDefiniteRejection)
+        assertFalse(gateway.isDefiniteRejection)
+        assertFalse(busy.isDefiniteRejection)
+        assertFalse(sleeping.isDefiniteRejection)
+        assertEquals("BAD_RESPONSE", sleeping.code)
     }
 }

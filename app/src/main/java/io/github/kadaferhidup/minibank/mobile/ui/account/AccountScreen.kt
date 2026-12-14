@@ -52,8 +52,6 @@ import io.github.kadaferhidup.minibank.mobile.ui.components.SectionTitle
 import io.github.kadaferhidup.minibank.mobile.ui.home.BankViewModel
 import io.github.kadaferhidup.minibank.mobile.ui.theme.MB
 
-const val MAX_ACCOUNTS = 3
-
 @Composable
 fun AccountScreen(vm: BankViewModel) {
     var confirmLogout by remember { mutableStateOf(false) }
@@ -61,6 +59,14 @@ fun AccountScreen(vm: BankViewModel) {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Headline("Rekening", "dan profil.") }
+        if (vm.isDemo) item {
+            BankCard(Modifier.fillMaxWidth(), color = MB.Paper) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Pill("Mode demo", color = MB.Red, contentColor = Color.White)
+                    Text("Data contoh di HP ini dan hilang saat keluar. Keluar untuk masuk ke server sungguhan.", color = MB.Ink2, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
         if (p != null) item {
             BankCard(Modifier.fillMaxWidth(), color = MB.Paper) {
                 Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -76,11 +82,12 @@ fun AccountScreen(vm: BankViewModel) {
             }
         }
         vm.message?.let { item { BankCard(Modifier.fillMaxWidth()) { Text(it, modifier = Modifier.padding(16.dp)) } } }
-        item { SectionTitle("Rekening saya (${vm.accounts.size}/$MAX_ACCOUNTS)") }
+        val maxAccounts = vm.limits.maxAccountsPerUser
+        item { SectionTitle("Rekening saya (${vm.accounts.size}/$maxAccounts)") }
         items(vm.accounts, key = { it.accountNumber }) { a ->
             AccountRow(a, selected = a.accountNumber == vm.selected?.accountNumber, hidden = vm.balanceHidden) { vm.select(a.accountNumber) }
         }
-        if (vm.accounts.size < MAX_ACCOUNTS) item {
+        if (vm.accounts.size < maxAccounts) item {
             SecondaryButton(
                 if (vm.opening) "Membuka rekening…" else "Buka rekening baru",
                 vm::openAccount, Modifier.fillMaxWidth(), enabled = !vm.opening,
@@ -92,7 +99,7 @@ fun AccountScreen(vm: BankViewModel) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Keamanan", fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Sesi hanya disimpan di memori: menutup aplikasi atau tidak dipakai 5 menit di latar belakang = keluar otomatis. Tangkapan layar diblokir.",
+                        "Sesi hanya disimpan di memori: menutup aplikasi atau tidak dipakai 5 menit di latar belakang = keluar otomatis. Saat keluar, token juga dicabut di server. Tangkapan layar diblokir.",
                         color = MB.Ink2, style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -125,10 +132,7 @@ fun AccountScreen(vm: BankViewModel) {
 
 @Composable
 private fun AccountRow(a: Account, selected: Boolean, hidden: Boolean, onClick: () -> Unit) {
-    BankCard(
-        Modifier.fillMaxWidth().clickable(role = Role.RadioButton, onClick = onClick),
-        color = if (selected) MB.Ink else MB.Paper,
-    ) {
+    BankCard(Modifier.fillMaxWidth(), color = if (selected) MB.Ink else MB.Paper, onClick = onClick) {
         val fg = if (selected) Color.White else MB.Ink
         val sub = if (selected) Color.White.copy(alpha = .7f) else MB.Ink2
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {

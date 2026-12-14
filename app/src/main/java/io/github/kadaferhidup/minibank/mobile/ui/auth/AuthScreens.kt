@@ -31,11 +31,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import io.github.kadaferhidup.minibank.mobile.data.DemoApi
 import io.github.kadaferhidup.minibank.mobile.ui.components.BankCard
 import io.github.kadaferhidup.minibank.mobile.ui.components.ErrorBanner
 import io.github.kadaferhidup.minibank.mobile.ui.components.Field
 import io.github.kadaferhidup.minibank.mobile.ui.components.Headline
 import io.github.kadaferhidup.minibank.mobile.ui.components.PrimaryButton
+import io.github.kadaferhidup.minibank.mobile.ui.components.SecondaryButton
 import io.github.kadaferhidup.minibank.mobile.ui.theme.MB
 
 @Composable
@@ -85,6 +87,7 @@ fun LoginScreen(vm: AuthViewModel, notice: String?, onRegister: () -> Unit) {
             Text("Belum punya rekening?", color = MB.Ink2)
             TextButton(onClick = onRegister) { Text("Buka rekening", color = MB.Ink, fontWeight = FontWeight.Bold) }
         }
+        DemoCard(onClick = vm::demo, enabled = !vm.loading)
     }
 }
 
@@ -118,6 +121,21 @@ fun RegisterScreen(vm: AuthViewModel, onBack: () -> Unit) {
         }
         TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally)) {
             Text("Sudah punya rekening? Masuk", color = MB.Ink, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/** Pintu ke mode demo untuk mencoba aplikasi tanpa akun dan tanpa server. */
+@Composable
+private fun DemoCard(onClick: () -> Unit, enabled: Boolean) {
+    BankCard(Modifier.fillMaxWidth(), color = MB.Paper) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Mau lihat-lihat dulu?", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Mode demo memakai bank tiruan di HP ini: saldo, mutasi, dan transfer contoh. PIN demo ${DemoApi.PIN}. Data hilang saat keluar.",
+                color = MB.Ink2, style = MaterialTheme.typography.bodyMedium,
+            )
+            SecondaryButton("Coba mode demo", onClick, Modifier.fillMaxWidth(), enabled = enabled)
         }
     }
 }

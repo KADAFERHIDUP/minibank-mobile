@@ -1,5 +1,9 @@
 package io.github.kadaferhidup.minibank.mobile.data
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -13,20 +17,48 @@ import java.util.concurrent.TimeUnit
 data class TransferResult(val transaction: Transaction, val replayed: Boolean)
 
 /** Satu pintu ke MiniBank API. Semua galat diubah menjadi [ApiError]. */
-class BankRepository(private val api: MiniBankApi, private val session: Session) {
+class BankRepository(
+    private val realApi: MiniBankApi,
+    private val session: Session,
+    private val background: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+) {
+    /** API yang sedang dipakai: server sungguhan, atau bank tiruan saat mode demo. */
+    private var api: MiniBankApi = realApi
+
+    val isDemo: Boolean get() = api !== realApi
+
+    /** Masuk mode demo: bank tiruan di memori, tanpa akun dan tanpa server. */
+    fun startDemo(demo: MiniBankApi = DemoApi()) {
+        api = demo
+        session.start(DemoApi.TOKEN)
+    }
 
     suspend fun login(email: String, password: String) = call {
+        api = realApi
         val token = api.login(LoginRequest(email.trim(), password))
         session.start(token.accessToken)
     }
 
     suspend fun register(req: RegisterRequest) = call {
+        api = realApi
         val res = api.register(req.copy(email = req.email.trim(), fullName = req.fullName.trim(), phone = req.phone.trim()))
         session.start(res.token.accessToken)
         res
     }
 
-    fun logout() = session.end()
+    /**
+     * Keluar: sesi di HP langsung dihapus, lalu token dicabut di server di latar belakang
+     * (POST /api/auth/logout). Kalau server sedang tidur atau offline, keluar tetap instan.
+     */
+    fun logout() {
+        val token = session.token.value ?: return
+        val demo = isDemo
+        api = realApi
+        session.end()
+        if (!demo) background.launch { runCatching { realApi.logout("Bearer $token") } }
+    }
+
+    suspend fun limits() = call { api.limits() }
 
     suspend fun profile() = call { api.me() }
 

@@ -17,6 +17,13 @@ interface MiniBankApi {
     @POST("api/auth/register")
     suspend fun register(@Body body: RegisterRequest): RegisterResponse
 
+    /** Token dikirim eksplisit karena sesi di aplikasi sudah dihapus lebih dulu. */
+    @POST("api/auth/logout")
+    suspend fun logout(@Header("Authorization") bearer: String): Response<Unit>
+
+    @GET("api/limits")
+    suspend fun limits(): Limits
+
     @GET("api/me")
     suspend fun me(): Profile
 

@@ -18,6 +18,8 @@ object Validation {
         if (!this.email.matches(email.trim())) e["email"] = "Format email tidak valid"
         if (!this.phone.matches(phone.trim())) e["phone"] = "Format nomor HP tidak valid, contoh 081234567890"
         if (password.length < 8) e["password"] = "Password minimal 8 karakter"
+        // batas BCrypt di server: 72 byte, huruf beraksen dan emoji memakan lebih dari 1 byte
+        else if (password.toByteArray(Charsets.UTF_8).size > 72) e["password"] = "Password terlalu panjang"
         else if (!password.any(Char::isLetter) || !password.any(Char::isDigit)) e["password"] = "Password harus berisi huruf dan angka"
         if (!this.pin.matches(pin)) e["pin"] = "PIN harus 6 digit angka"
         else if (isWeakPin(pin)) e["pin"] = "PIN terlalu mudah ditebak"
@@ -53,10 +55,11 @@ object Validation {
         return sum % 10 == 0
     }
 
-    fun amount(value: Long?, balance: java.math.BigDecimal?): String? = when {
+    /** [limits] diambil dari server (GET /api/limits); angka cadangannya sama dengan konfigurasi server. */
+    fun amount(value: Long?, balance: java.math.BigDecimal?, limits: Limits = Limits.DEFAULT): String? = when {
         value == null -> "Isi nominal transfer"
-        value < MIN_TRANSFER -> "Minimal transfer ${Format.rupiah(java.math.BigDecimal(MIN_TRANSFER))}"
-        value > MAX_TRANSFER -> "Maksimal ${Format.rupiah(java.math.BigDecimal(MAX_TRANSFER))} per transaksi"
+        java.math.BigDecimal(value) < limits.minTransfer -> "Minimal transfer ${Format.rupiah(limits.minTransfer)}"
+        java.math.BigDecimal(value) > limits.maxPerTransaction -> "Maksimal ${Format.rupiah(limits.maxPerTransaction)} per transaksi"
         balance != null && java.math.BigDecimal(value) > balance -> "Saldo tidak cukup"
         else -> null
     }

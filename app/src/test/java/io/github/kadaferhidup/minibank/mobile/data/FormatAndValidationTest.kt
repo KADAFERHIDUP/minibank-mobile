@@ -67,6 +67,21 @@ class FormatAndValidationTest {
     }
 
     @Test
+    fun amountRulesUseLimitsFromServer() {
+        val strict = Limits(BigDecimal(50_000), BigDecimal(1_000_000), BigDecimal(2_000_000), 2)
+        assertNotNull(Validation.amount(40_000, null, strict))
+        assertNull(Validation.amount(50_000, null, strict))
+        assertEquals("Maksimal Rp1.000.000 per transaksi", Validation.amount(1_000_001, null, strict))
+    }
+
+    @Test
+    fun passwordLimitIs72BytesLikeBcrypt() {
+        // 40 huruf beraksen = 80 byte: lolos hitungan karakter, tapi melebihi batas BCrypt di server
+        val errs = Validation.register("Ahmad Umraithi", "ahmad@contoh.id", "081234567890", "é".repeat(40) + "a1", "246810")
+        assertEquals("Password terlalu panjang", errs["password"])
+    }
+
+    @Test
     fun registerValidation() {
         assertTrue(Validation.register("Ahmad Umraithi", "ahmad@contoh.id", "081234567890", "Rahasia123", "246810").isEmpty())
         val errs = Validation.register("A", "bukan-email", "12345", "pendek", "123456")

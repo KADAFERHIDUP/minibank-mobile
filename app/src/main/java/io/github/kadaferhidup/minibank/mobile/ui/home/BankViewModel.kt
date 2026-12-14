@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.kadaferhidup.minibank.mobile.data.Account
 import io.github.kadaferhidup.minibank.mobile.data.BankRepository
 import io.github.kadaferhidup.minibank.mobile.data.Format
+import io.github.kadaferhidup.minibank.mobile.data.Limits
 import io.github.kadaferhidup.minibank.mobile.data.Profile
 import io.github.kadaferhidup.minibank.mobile.data.StatementLine
 import kotlinx.coroutines.async
@@ -29,10 +30,15 @@ class BankViewModel(private val repo: BankRepository) : ViewModel() {
         private set
     var error by mutableStateOf<String?>(null)
         private set
+    /** Batas transfer dan jumlah rekening dari server; angka cadangan dipakai sampai terbaca. */
+    var limits by mutableStateOf(Limits.DEFAULT)
+        private set
     var balanceHidden by mutableStateOf(false)
     var opening by mutableStateOf(false)
         private set
     var message by mutableStateOf<String?>(null)
+
+    val isDemo: Boolean get() = repo.isDemo
 
     val selected: Account? get() = accounts.firstOrNull { it.accountNumber == selectedNumber } ?: accounts.firstOrNull()
 
@@ -46,8 +52,10 @@ class BankViewModel(private val repo: BankRepository) : ViewModel() {
         error = null
         viewModelScope.launch {
             val p = async { repo.profile() }
+            val l = async { repo.limits() }
             val a = repo.accounts()
             p.await().onSuccess { profile = it }
+            l.await().onSuccess { limits = it }
             a.onSuccess { list ->
                 accounts = list
                 if (list.none { it.accountNumber == selectedNumber }) selectedNumber = list.firstOrNull()?.accountNumber
