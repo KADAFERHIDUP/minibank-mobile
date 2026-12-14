@@ -104,40 +104,46 @@ fun Field(
     enabled: Boolean = true,
 ) {
     var shown by remember { mutableStateOf(false) }
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label) },
-        modifier = modifier.fillMaxWidth(),
-        enabled = enabled,
-        singleLine = true,
-        isError = error != null,
-        prefix = prefix?.let { { Text(it, fontWeight = FontWeight.SemiBold) } },
-        supportingText = (error ?: supporting)?.let { { Text(it) } },
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
-        keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }, onGo = { onDone?.invoke() }),
-        visualTransformation = if (secret && !shown) PasswordVisualTransformation() else VisualTransformation.None,
-        trailingIcon = if (secret) {
-            {
-                IconButton(onClick = { shown = !shown }) {
-                    Icon(
-                        if (shown) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                        contentDescription = if (shown) "Sembunyikan" else "Tampilkan",
-                    )
+    // Label ditaruh di atas kolom, bukan melayang di garis tepi, supaya tidak ada kotak latar di belakang label.
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (error != null) MB.RedInk else MB.Ink2,
+            modifier = Modifier.padding(start = 4.dp),
+        )
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = enabled,
+            singleLine = true,
+            isError = error != null,
+            prefix = prefix?.let { { Text(it, fontWeight = FontWeight.SemiBold) } },
+            supportingText = (error ?: supporting)?.let { { Text(it) } },
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+            keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }, onGo = { onDone?.invoke() }),
+            visualTransformation = if (secret && !shown) PasswordVisualTransformation() else VisualTransformation.None,
+            trailingIcon = if (secret) {
+                {
+                    IconButton(onClick = { shown = !shown }) {
+                        Icon(
+                            if (shown) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                            contentDescription = if (shown) "Sembunyikan" else "Tampilkan",
+                        )
+                    }
                 }
-            }
-        } else null,
-        shape = RoundedCornerShape(14.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = MB.Paper,
-            unfocusedContainerColor = MB.Paper,
-            disabledContainerColor = MB.Card2,
-            focusedBorderColor = MB.Ink,
-            unfocusedBorderColor = MB.Line,
-            focusedLabelColor = MB.Ink,
-            unfocusedLabelColor = MB.Ink2,
-        ),
-    )
+            } else null,
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MB.Paper,
+                unfocusedContainerColor = MB.Paper,
+                disabledContainerColor = MB.Card2,
+                focusedBorderColor = MB.Ink,
+                unfocusedBorderColor = MB.Line,
+            ),
+        )
+    }
 }
 
 /**
