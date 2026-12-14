@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -54,6 +55,7 @@ import io.github.kadaferhidup.minibank.mobile.data.Account
 import io.github.kadaferhidup.minibank.mobile.data.Format
 import io.github.kadaferhidup.minibank.mobile.data.StatementLine
 import io.github.kadaferhidup.minibank.mobile.ui.components.BankCard
+import io.github.kadaferhidup.minibank.mobile.ui.components.Chip
 import io.github.kadaferhidup.minibank.mobile.ui.components.ErrorBanner
 import io.github.kadaferhidup.minibank.mobile.ui.components.Loading
 import io.github.kadaferhidup.minibank.mobile.ui.components.MoneyText
@@ -74,8 +76,13 @@ fun HomeScreen(vm: BankViewModel, onTransfer: () -> Unit, onStatement: () -> Uni
         ) {
             item {
                 val first = vm.profile?.fullName?.substringBefore(' ').orEmpty()
-                Text(if (first.isEmpty()) "Halo" else "Halo, $first", style = MaterialTheme.typography.headlineSmall)
-                Text("Ini ringkasan rekeningmu hari ini.", color = MB.Ink2)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (first.isEmpty()) "Halo" else "Halo, $first", style = MaterialTheme.typography.headlineSmall)
+                        Text("Ini ringkasan rekeningmu hari ini.", color = MB.Ink2)
+                    }
+                    if (vm.isDemo) Pill("Mode demo", color = MB.Red, contentColor = Color.White)
+                }
             }
             vm.error?.let { item { ErrorBanner(it) } }
             if (vm.accounts.isEmpty() && vm.loading) item { Loading() }
@@ -83,15 +90,10 @@ fun HomeScreen(vm: BankViewModel, onTransfer: () -> Unit, onStatement: () -> Uni
             if (vm.accounts.size > 1) item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(vm.accounts, key = { it.accountNumber }) { a ->
-                        val on = a.accountNumber == vm.selected?.accountNumber
-                        Text(
+                        Chip(
                             "•••• ${a.accountNumber.takeLast(4)}",
-                            modifier = Modifier
-                                .background(if (on) MB.Ink else MB.Card, CircleShape)
-                                .clickable(role = Role.Tab) { vm.select(a.accountNumber) }
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                            color = if (on) Color.White else MB.Ink,
-                            style = MaterialTheme.typography.labelMedium,
+                            selected = a.accountNumber == vm.selected?.accountNumber,
+                            onClick = { vm.select(a.accountNumber) },
                         )
                     }
                 }
@@ -159,7 +161,8 @@ private fun AccountCard(acc: Account, hidden: Boolean, onToggle: () -> Unit) {
 private fun QuickAction(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier
-            .background(MB.Paper, RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .background(MB.Paper)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -181,9 +184,8 @@ fun TransactionRow(line: StatementLine, hidden: Boolean = false, onClick: (() ->
         else -> if (credit) "Transfer masuk" else "Transfer keluar"
     }
     val who = line.counterpartyName ?: line.counterparty?.takeIf { it != "TUNAI" }?.let(Format::accountNumber)
-    val tap = if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = "Lihat detail", onClick = onClick) else Modifier
-    BankCard(Modifier.fillMaxWidth(), color = MB.Paper) {
-        Row(tap.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    BankCard(Modifier.fillMaxWidth(), color = MB.Paper, onClick = onClick) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(
                 Modifier.size(38.dp).background(if (credit) MB.Card else MB.Card2, CircleShape),
                 contentAlignment = Alignment.Center,

@@ -2,6 +2,7 @@ package io.github.kadaferhidup.minibank.mobile.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +39,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -137,10 +140,40 @@ fun Field(
     )
 }
 
-/** Kartu dasar dengan sudut membulat seperti versi web. */
+/**
+ * Kartu dasar dengan sudut membulat seperti versi web. Kalau [onClick] diisi, efek sentuh (ripple)
+ * ikut terpotong sesuai sudut kartu, tidak muncul sebagai kotak di luar batas.
+ */
 @Composable
-fun BankCard(modifier: Modifier = Modifier, color: Color = MB.Card, content: @Composable () -> Unit) {
-    Surface(modifier = modifier, color = color, shape = RoundedCornerShape(22.dp), content = content)
+fun BankCard(
+    modifier: Modifier = Modifier,
+    color: Color = MB.Card,
+    onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val shape = RoundedCornerShape(22.dp)
+    if (onClick != null) {
+        Surface(onClick = onClick, modifier = modifier, color = color, shape = shape, content = content)
+    } else {
+        Surface(modifier = modifier, color = color, shape = shape, content = content)
+    }
+}
+
+/** Pilihan berbentuk kapsul (rekening, rentang mutasi). Ripple dipotong sesuai bentuk kapsul. */
+@Composable
+fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Text(
+        text,
+        modifier = modifier
+            .clip(CircleShape)
+            .background(if (selected) MB.Ink else MB.Card)
+            .selectable(selected = selected, enabled = enabled, role = Role.Tab, onClick = onClick)
+            .heightIn(min = 36.dp)
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+        color = if (selected) Color.White else MB.Ink,
+        style = MaterialTheme.typography.labelMedium,
+        maxLines = 1,
+    )
 }
 
 @Composable
@@ -181,6 +214,8 @@ fun MoneyText(
     }
     val full = Format.rupiah(amount).removePrefix("Rp")
     val (whole, cents) = full.split(',').let { it[0] to it.getOrNull(1) }
+    // nominal ratusan juta ke atas dikecilkan supaya tetap satu baris di layar sempit
+    val size = if (whole.length > 11) size * 0.72f else if (whole.length > 9) size * 0.85f else size
     Text(
         buildAnnotatedString {
             withStyle(SpanStyle(fontSize = size * .42f, fontWeight = FontWeight.Medium, color = subColor)) { append("Rp ") }
@@ -188,6 +223,8 @@ fun MoneyText(
             if (cents != null) withStyle(SpanStyle(fontSize = size * .38f, fontWeight = FontWeight.Medium, color = subColor)) { append(",$cents") }
         },
         letterSpacing = (-1).sp,
+        maxLines = 1,
+        softWrap = false,
         modifier = modifier,
     )
 }

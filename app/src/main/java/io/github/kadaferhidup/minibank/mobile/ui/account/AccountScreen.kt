@@ -59,6 +59,14 @@ fun AccountScreen(vm: BankViewModel) {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Headline("Rekening", "dan profil.") }
+        if (vm.isDemo) item {
+            BankCard(Modifier.fillMaxWidth(), color = MB.Paper) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Pill("Mode demo", color = MB.Red, contentColor = Color.White)
+                    Text("Data contoh di HP ini, hilang saat keluar. Keluar untuk masuk ke server sungguhan.", color = MB.Ink2, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
         if (p != null) item {
             BankCard(Modifier.fillMaxWidth(), color = MB.Paper) {
                 Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -124,10 +132,7 @@ fun AccountScreen(vm: BankViewModel) {
 
 @Composable
 private fun AccountRow(a: Account, selected: Boolean, hidden: Boolean, onClick: () -> Unit) {
-    BankCard(
-        Modifier.fillMaxWidth().clickable(role = Role.RadioButton, onClick = onClick),
-        color = if (selected) MB.Ink else MB.Paper,
-    ) {
+    BankCard(Modifier.fillMaxWidth(), color = if (selected) MB.Ink else MB.Paper, onClick = onClick) {
         val fg = if (selected) Color.White else MB.Ink
         val sub = if (selected) Color.White.copy(alpha = .7f) else MB.Ink2
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {

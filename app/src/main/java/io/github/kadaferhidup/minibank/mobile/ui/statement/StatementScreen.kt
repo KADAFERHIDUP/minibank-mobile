@@ -29,6 +29,7 @@ import io.github.kadaferhidup.minibank.mobile.data.Account
 import io.github.kadaferhidup.minibank.mobile.data.Format
 import io.github.kadaferhidup.minibank.mobile.data.StatementLine
 import io.github.kadaferhidup.minibank.mobile.ui.components.BankCard
+import io.github.kadaferhidup.minibank.mobile.ui.components.Chip
 import io.github.kadaferhidup.minibank.mobile.ui.components.ErrorBanner
 import io.github.kadaferhidup.minibank.mobile.ui.components.Headline
 import io.github.kadaferhidup.minibank.mobile.ui.components.Loading
@@ -56,16 +57,7 @@ fun StatementScreen(vm: StatementViewModel, account: Account?, refreshKey: Int) 
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
                 Range.entries.forEach { r ->
-                    val on = r == vm.range
-                    Text(
-                        r.label,
-                        modifier = Modifier
-                            .background(if (on) MB.Ink else MB.Card, CircleShape)
-                            .clickable(role = Role.Tab, enabled = account != null) { account?.let { vm.load(it.accountNumber, r) } }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                        color = if (on) Color.White else MB.Ink,
-                        style = MaterialTheme.typography.labelMedium,
-                    )
+                    Chip(r.label, selected = r == vm.range, enabled = account != null, onClick = { account?.let { vm.load(it.accountNumber, r) } })
                 }
             }
         }

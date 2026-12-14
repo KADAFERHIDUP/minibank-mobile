@@ -38,6 +38,8 @@ class BankViewModel(private val repo: BankRepository) : ViewModel() {
         private set
     var message by mutableStateOf<String?>(null)
 
+    val isDemo: Boolean get() = repo.isDemo
+
     val selected: Account? get() = accounts.firstOrNull { it.accountNumber == selectedNumber } ?: accounts.firstOrNull()
 
     init {

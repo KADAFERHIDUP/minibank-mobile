@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.kadaferhidup.minibank.mobile.data.Account
@@ -74,7 +75,7 @@ private fun StepBar(step: Step) {
             val done = i <= step.ordinal
             Column(Modifier.weight(1f)) {
                 Box(Modifier.fillMaxWidth().height(4.dp).background(if (done) MB.Ink else MB.Line, CircleShape))
-                Text(label, style = MaterialTheme.typography.labelMedium, color = if (i == step.ordinal) MB.Ink else MB.Ink2, modifier = Modifier.padding(top = 6.dp))
+                Text(label, style = MaterialTheme.typography.labelMedium, color = if (i == step.ordinal) MB.Ink else MB.Ink2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
             }
         }
     }
@@ -109,12 +110,15 @@ private fun AmountStep(vm: TransferViewModel, from: Account?, limits: Limits) {
             Field(
                 vm.amountText, vm::onAmount, "Nominal", prefix = "Rp ",
                 error = vm.fieldError["amount"],
-                supporting = "Min ${Format.rupiah(limits.minTransfer)} · maks ${Format.rupiah(limits.maxPerTransaction)} per transaksi · ${Format.rupiah(limits.dailyTransfer)} per hari",
+                supporting = "Min ${Format.rupiah(limits.minTransfer)}, maks ${Format.rupiah(limits.maxPerTransaction)}",
                 keyboardType = KeyboardType.Number,
             )
             Field(vm.description, vm::onDescription, "Catatan (opsional)", imeAction = ImeAction.Done)
             from?.let {
-                Text("Saldo ${Format.rupiah(it.balance)} · dari ${Format.accountNumber(it.accountNumber)}", color = MB.Ink2, style = MaterialTheme.typography.bodyMedium)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Saldo ${Format.rupiah(it.balance)} · dari ${Format.accountNumber(it.accountNumber)}", color = MB.Ink2, style = MaterialTheme.typography.bodyMedium)
+                    Text("Batas transfer harian ${Format.rupiah(limits.dailyTransfer)}", color = MB.Ink2, style = MaterialTheme.typography.bodyMedium)
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SecondaryButton("Ubah tujuan", vm::back, Modifier.weight(1f))
@@ -188,7 +192,7 @@ private fun ReceiptStep(vm: TransferViewModel, onNew: () -> Unit, onFinish: () -
 
 @Composable
 private fun RecipientCard(name: String, number: String) {
-    BankCard(color = MB.Paper) {
+    BankCard(Modifier.fillMaxWidth(), color = MB.Paper) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(42.dp).background(MB.Ink, CircleShape), contentAlignment = Alignment.Center) {
                 Text(name.firstOrNull()?.uppercase() ?: "?", color = Color.White, fontWeight = FontWeight.Bold)
