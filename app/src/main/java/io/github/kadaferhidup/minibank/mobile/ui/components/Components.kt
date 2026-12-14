@@ -139,6 +139,7 @@ fun Field(
                 focusedContainerColor = MB.Paper,
                 unfocusedContainerColor = MB.Paper,
                 disabledContainerColor = MB.Card2,
+            errorContainerColor = MB.Paper,
                 focusedBorderColor = MB.Ink,
                 unfocusedBorderColor = MB.Line,
             ),
