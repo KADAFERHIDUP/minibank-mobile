@@ -18,17 +18,29 @@ data class TransferResult(val transaction: Transaction, val replayed: Boolean)
 
 /** Satu pintu ke MiniBank API. Semua galat diubah menjadi [ApiError]. */
 class BankRepository(
-    private val api: MiniBankApi,
+    private val realApi: MiniBankApi,
     private val session: Session,
     private val background: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
+    /** API yang sedang dipakai: server sungguhan, atau bank tiruan saat mode demo. */
+    private var api: MiniBankApi = realApi
+
+    val isDemo: Boolean get() = api !== realApi
+
+    /** Masuk mode demo: bank tiruan di memori, tanpa akun dan tanpa server. */
+    fun startDemo(demo: MiniBankApi = DemoApi()) {
+        api = demo
+        session.start(DemoApi.TOKEN)
+    }
 
     suspend fun login(email: String, password: String) = call {
+        api = realApi
         val token = api.login(LoginRequest(email.trim(), password))
         session.start(token.accessToken)
     }
 
     suspend fun register(req: RegisterRequest) = call {
+        api = realApi
         val res = api.register(req.copy(email = req.email.trim(), fullName = req.fullName.trim(), phone = req.phone.trim()))
         session.start(res.token.accessToken)
         res
@@ -40,8 +52,10 @@ class BankRepository(
      */
     fun logout() {
         val token = session.token.value ?: return
+        val demo = isDemo
+        api = realApi
         session.end()
-        background.launch { runCatching { api.logout("Bearer $token") } }
+        if (!demo) background.launch { runCatching { realApi.logout("Bearer $token") } }
     }
 
     suspend fun limits() = call { api.limits() }

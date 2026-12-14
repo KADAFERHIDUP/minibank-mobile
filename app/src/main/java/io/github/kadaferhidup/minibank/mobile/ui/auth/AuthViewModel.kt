@@ -26,6 +26,13 @@ class AuthViewModel(private val repo: BankRepository) : ViewModel() {
     var slowHint by mutableStateOf(false)
         private set
 
+    /** Masuk ke mode demo: bank tiruan di HP, tanpa akun dan tanpa server. */
+    fun demo() {
+        fieldErrors = emptyMap()
+        error = null
+        repo.startDemo()
+    }
+
     fun clearField(name: String) {
         if (name in fieldErrors) fieldErrors = fieldErrors - name
         error = null
