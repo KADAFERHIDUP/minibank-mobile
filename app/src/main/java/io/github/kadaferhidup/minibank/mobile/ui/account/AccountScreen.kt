@@ -52,8 +52,6 @@ import io.github.kadaferhidup.minibank.mobile.ui.components.SectionTitle
 import io.github.kadaferhidup.minibank.mobile.ui.home.BankViewModel
 import io.github.kadaferhidup.minibank.mobile.ui.theme.MB
 
-const val MAX_ACCOUNTS = 3
-
 @Composable
 fun AccountScreen(vm: BankViewModel) {
     var confirmLogout by remember { mutableStateOf(false) }
@@ -76,11 +74,12 @@ fun AccountScreen(vm: BankViewModel) {
             }
         }
         vm.message?.let { item { BankCard(Modifier.fillMaxWidth()) { Text(it, modifier = Modifier.padding(16.dp)) } } }
-        item { SectionTitle("Rekening saya (${vm.accounts.size}/$MAX_ACCOUNTS)") }
+        val maxAccounts = vm.limits.maxAccountsPerUser
+        item { SectionTitle("Rekening saya (${vm.accounts.size}/$maxAccounts)") }
         items(vm.accounts, key = { it.accountNumber }) { a ->
             AccountRow(a, selected = a.accountNumber == vm.selected?.accountNumber, hidden = vm.balanceHidden) { vm.select(a.accountNumber) }
         }
-        if (vm.accounts.size < MAX_ACCOUNTS) item {
+        if (vm.accounts.size < maxAccounts) item {
             SecondaryButton(
                 if (vm.opening) "Membuka rekening…" else "Buka rekening baru",
                 vm::openAccount, Modifier.fillMaxWidth(), enabled = !vm.opening,
@@ -92,7 +91,7 @@ fun AccountScreen(vm: BankViewModel) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Keamanan", fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Sesi hanya disimpan di memori: menutup aplikasi atau tidak dipakai 5 menit di latar belakang = keluar otomatis. Tangkapan layar diblokir.",
+                        "Sesi hanya disimpan di memori: menutup aplikasi atau tidak dipakai 5 menit di latar belakang = keluar otomatis. Saat keluar, token juga dicabut di server. Tangkapan layar diblokir.",
                         color = MB.Ink2, style = MaterialTheme.typography.bodyMedium,
                     )
                 }

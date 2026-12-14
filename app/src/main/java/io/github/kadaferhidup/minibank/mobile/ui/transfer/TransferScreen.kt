@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.kadaferhidup.minibank.mobile.data.Account
 import io.github.kadaferhidup.minibank.mobile.data.Format
-import io.github.kadaferhidup.minibank.mobile.data.Validation
+import io.github.kadaferhidup.minibank.mobile.data.Limits
 import io.github.kadaferhidup.minibank.mobile.ui.components.BankCard
 import io.github.kadaferhidup.minibank.mobile.ui.components.ErrorBanner
 import io.github.kadaferhidup.minibank.mobile.ui.components.Field
@@ -45,7 +45,7 @@ import io.github.kadaferhidup.minibank.mobile.ui.theme.MB
 import java.math.BigDecimal
 
 @Composable
-fun TransferScreen(vm: TransferViewModel, from: Account?, onSent: () -> Unit, onFinish: () -> Unit) {
+fun TransferScreen(vm: TransferViewModel, from: Account?, limits: Limits, onSent: () -> Unit, onFinish: () -> Unit) {
     BackHandler(enabled = vm.step == Step.Amount || vm.step == Step.Confirm) { vm.back() }
 
     Column(
@@ -59,7 +59,7 @@ fun TransferScreen(vm: TransferViewModel, from: Account?, onSent: () -> Unit, on
         StepBar(vm.step)
         when (vm.step) {
             Step.Recipient -> RecipientStep(vm, from)
-            Step.Amount -> AmountStep(vm, from)
+            Step.Amount -> AmountStep(vm, from, limits)
             Step.Confirm -> ConfirmStep(vm, from, onSent)
             Step.Receipt -> ReceiptStep(vm, onNew = vm::reset, onFinish = { vm.reset(); onFinish() })
         }
@@ -100,7 +100,7 @@ private fun RecipientStep(vm: TransferViewModel, from: Account?) {
 }
 
 @Composable
-private fun AmountStep(vm: TransferViewModel, from: Account?) {
+private fun AmountStep(vm: TransferViewModel, from: Account?, limits: Limits) {
     val r = vm.recipient ?: return
     Headline("Berapa", "yang dikirim?")
     RecipientCard(r.holderName, r.accountNumber)
@@ -109,7 +109,7 @@ private fun AmountStep(vm: TransferViewModel, from: Account?) {
             Field(
                 vm.amountText, vm::onAmount, "Nominal", prefix = "Rp ",
                 error = vm.fieldError["amount"],
-                supporting = "Min ${Format.rupiah(BigDecimal(Validation.MIN_TRANSFER))} · maks ${Format.rupiah(BigDecimal(Validation.MAX_TRANSFER))} per transaksi",
+                supporting = "Min ${Format.rupiah(limits.minTransfer)} · maks ${Format.rupiah(limits.maxPerTransaction)} per transaksi · ${Format.rupiah(limits.dailyTransfer)} per hari",
                 keyboardType = KeyboardType.Number,
             )
             Field(vm.description, vm::onDescription, "Catatan (opsional)", imeAction = ImeAction.Done)
@@ -118,7 +118,7 @@ private fun AmountStep(vm: TransferViewModel, from: Account?) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SecondaryButton("Ubah tujuan", vm::back, Modifier.weight(1f))
-                PrimaryButton("Lanjut", { vm.toConfirm(from?.balance) }, Modifier.weight(1f))
+                PrimaryButton("Lanjut", { vm.toConfirm(from?.balance, limits) }, Modifier.weight(1f))
             }
         }
     }

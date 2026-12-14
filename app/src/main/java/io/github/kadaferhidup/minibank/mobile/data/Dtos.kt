@@ -106,6 +106,19 @@ data class Statement(
     val items: List<StatementLine>,
 )
 
+/** Batas yang berlaku di server (GET /api/limits). [DEFAULT] dipakai sampai data server terbaca. */
+@Serializable
+data class Limits(
+    val minTransfer: Money,
+    val maxPerTransaction: Money,
+    val dailyTransfer: Money,
+    val maxAccountsPerUser: Int,
+) {
+    companion object {
+        val DEFAULT = Limits(BigDecimal(10_000), BigDecimal(50_000_000), BigDecimal(100_000_000), 3)
+    }
+}
+
 // ---------- transfer ----------
 
 /** Nominal dikirim dalam rupiah bulat; server menerimanya sebagai BigDecimal. */

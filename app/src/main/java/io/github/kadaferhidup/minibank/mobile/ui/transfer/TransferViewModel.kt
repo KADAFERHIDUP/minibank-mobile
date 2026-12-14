@@ -9,6 +9,7 @@ import io.github.kadaferhidup.minibank.mobile.data.ApiError
 import io.github.kadaferhidup.minibank.mobile.data.BankRepository
 import io.github.kadaferhidup.minibank.mobile.data.Format
 import io.github.kadaferhidup.minibank.mobile.data.Inquiry
+import io.github.kadaferhidup.minibank.mobile.data.Limits
 import io.github.kadaferhidup.minibank.mobile.data.TransferRequest
 import io.github.kadaferhidup.minibank.mobile.data.TransferResult
 import io.github.kadaferhidup.minibank.mobile.data.Validation
@@ -20,9 +21,10 @@ enum class Step { Recipient, Amount, Confirm, Receipt }
 
 /**
  * Transfer empat langkah: cek nama penerima, nominal, konfirmasi dengan PIN, struk.
- * Satu niat transfer = satu Idempotency-Key. Kunci dibuat saat masuk langkah konfirmasi dan dipakai ulang
- * setiap kali tombol kirim ditekan lagi (misalnya setelah koneksi putus), jadi saldo tidak terpotong dua kali.
- * Kunci dibuang kalau penerima atau nominal diubah.
+ * Satu niat transfer = satu Idempotency-Key. Kunci dibuat saat pertama masuk langkah konfirmasi dan dipakai
+ * ulang sampai transfer berhasil atau ditolak PASTI oleh server. Mengubah nominal atau tujuan setelah percobaan
+ * yang hasilnya belum pasti tetap memakai kunci yang sama: kalau percobaan itu ternyata sudah tercatat,
+ * server menolak (IDEMPOTENCY_KEY_REUSED) alih-alih memotong saldo lagi.
  */
 class TransferViewModel(private val repo: BankRepository) : ViewModel() {
 
@@ -104,12 +106,12 @@ class TransferViewModel(private val repo: BankRepository) : ViewModel() {
         }
     }
 
-    fun toConfirm(balance: BigDecimal?) {
-        Validation.amount(amount, balance)?.let {
+    fun toConfirm(balance: BigDecimal?, limits: Limits = Limits.DEFAULT) {
+        Validation.amount(amount, balance, limits)?.let {
             fieldError = mapOf("amount" to it)
             return
         }
-        idempotencyKey = UUID.randomUUID().toString()
+        if (idempotencyKey == null) idempotencyKey = UUID.randomUUID().toString()
         pin = ""
         error = null
         step = Step.Confirm
@@ -142,15 +144,17 @@ class TransferViewModel(private val repo: BankRepository) : ViewModel() {
                 .onFailure { e ->
                     val api = e as ApiError
                     pin = ""
-                    when (api.code) {
-                        "INVALID_PIN", "PIN_LOCKED" -> fieldError = mapOf("pin" to api.message)
-                        // Gagal karena aturan bisnis: transaksi tidak terjadi, kunci baru untuk percobaan berikutnya.
-                        "INSUFFICIENT_BALANCE", "LIMIT_EXCEEDED", "DAILY_LIMIT_EXCEEDED", "IDEMPOTENCY_KEY_REUSED" -> {
+                    when {
+                        // PIN ditolak sebelum uang disentuh; kunci yang sama aman dipakai lagi
+                        api.code == "INVALID_PIN" || api.code == "PIN_LOCKED" -> fieldError = mapOf("pin" to api.message)
+                        // Ditolak pasti oleh aturan bank: transaksi tidak terjadi, kunci baru untuk percobaan berikutnya.
+                        api.isDefiniteRejection -> {
                             idempotencyKey = null
                             error = api.message
                         }
-                        // Jaringan putus / timeout: hasilnya belum pasti, kunci yang sama dipakai lagi saat kirim ulang.
-                        else -> error = api.message
+                        // Jaringan putus, timeout, 5xx, server bangun: hasilnya belum pasti. Kunci yang sama dipakai
+                        // lagi saat kirim ulang, jadi saldo tidak mungkin terpotong dua kali.
+                        else -> error = api.message + " Status transfer belum pasti; kirim ulang aman, saldo tidak terpotong dua kali."
                     }
                 }
             busy = false
@@ -162,10 +166,7 @@ class TransferViewModel(private val repo: BankRepository) : ViewModel() {
         fieldError = emptyMap()
         step = when (step) {
             Step.Amount -> Step.Recipient
-            Step.Confirm -> {
-                idempotencyKey = null
-                Step.Amount
-            }
+            Step.Confirm -> Step.Amount
             else -> step
         }
     }

@@ -138,6 +138,7 @@ private fun MainFlow(repo: BankRepository) {
                 Tab.Transfer -> TransferScreen(
                     transfer,
                     from = bank.selected,
+                    limits = bank.limits,
                     onSent = {
                         bank.refresh()
                         statementRefresh++

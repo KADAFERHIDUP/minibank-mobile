@@ -1,5 +1,9 @@
 package io.github.kadaferhidup.minibank.mobile.data
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -13,7 +17,11 @@ import java.util.concurrent.TimeUnit
 data class TransferResult(val transaction: Transaction, val replayed: Boolean)
 
 /** Satu pintu ke MiniBank API. Semua galat diubah menjadi [ApiError]. */
-class BankRepository(private val api: MiniBankApi, private val session: Session) {
+class BankRepository(
+    private val api: MiniBankApi,
+    private val session: Session,
+    private val background: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+) {
 
     suspend fun login(email: String, password: String) = call {
         val token = api.login(LoginRequest(email.trim(), password))
@@ -26,7 +34,17 @@ class BankRepository(private val api: MiniBankApi, private val session: Session)
         res
     }
 
-    fun logout() = session.end()
+    /**
+     * Keluar: sesi di HP langsung dihapus, lalu token dicabut di server di latar belakang
+     * (POST /api/auth/logout). Kalau server sedang tidur atau offline, keluar tetap instan.
+     */
+    fun logout() {
+        val token = session.token.value ?: return
+        session.end()
+        background.launch { runCatching { api.logout("Bearer $token") } }
+    }
+
+    suspend fun limits() = call { api.limits() }
 
     suspend fun profile() = call { api.me() }
 
