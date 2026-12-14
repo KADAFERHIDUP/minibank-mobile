@@ -61,9 +61,9 @@ fun AccountScreen(vm: BankViewModel) {
         item { Headline("Rekening", "dan profil.") }
         if (vm.isDemo) item {
             BankCard(Modifier.fillMaxWidth(), color = MB.Paper) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pill("Mode demo", color = MB.Red, contentColor = Color.White)
-                    Text("Data contoh di HP ini, hilang saat keluar. Keluar untuk masuk ke server sungguhan.", color = MB.Ink2, style = MaterialTheme.typography.bodyMedium)
+                    Text("Data contoh di HP ini dan hilang saat keluar. Keluar untuk masuk ke server sungguhan.", color = MB.Ink2, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

@@ -76,12 +76,9 @@ fun HomeScreen(vm: BankViewModel, onTransfer: () -> Unit, onStatement: () -> Uni
         ) {
             item {
                 val first = vm.profile?.fullName?.substringBefore(' ').orEmpty()
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(if (first.isEmpty()) "Halo" else "Halo, $first", style = MaterialTheme.typography.headlineSmall)
-                        Text("Ini ringkasan rekeningmu hari ini.", color = MB.Ink2)
-                    }
-                    if (vm.isDemo) Pill("Mode demo", color = MB.Red, contentColor = Color.White)
+                Column {
+                    Text(if (first.isEmpty()) "Halo" else "Halo, $first", style = MaterialTheme.typography.headlineSmall)
+                    Text("Ini ringkasan rekeningmu hari ini.", color = MB.Ink2)
                 }
             }
             vm.error?.let { item { ErrorBanner(it) } }
@@ -99,7 +96,7 @@ fun HomeScreen(vm: BankViewModel, onTransfer: () -> Unit, onStatement: () -> Uni
                 }
             }
 
-            vm.selected?.let { acc -> item { AccountCard(acc, vm.balanceHidden) { vm.balanceHidden = !vm.balanceHidden } } }
+            vm.selected?.let { acc -> item { AccountCard(acc, vm.balanceHidden, demo = vm.isDemo) { vm.balanceHidden = !vm.balanceHidden } } }
 
             if (vm.accounts.isNotEmpty()) item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -125,12 +122,13 @@ fun HomeScreen(vm: BankViewModel, onTransfer: () -> Unit, onStatement: () -> Uni
 }
 
 @Composable
-private fun AccountCard(acc: Account, hidden: Boolean, onToggle: () -> Unit) {
+private fun AccountCard(acc: Account, hidden: Boolean, demo: Boolean, onToggle: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     BankCard(Modifier.fillMaxWidth(), color = MB.Ink) {
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Tabungan", color = Color.White.copy(alpha = .75f), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                if (demo) Pill("Mode demo", color = Color.White.copy(alpha = .14f), contentColor = Color.White)
                 if (!acc.isActive) Pill(if (acc.status == "FROZEN") "Dibekukan" else acc.status, color = MB.Red, contentColor = Color.White)
                 Box(Modifier.padding(start = 8.dp).size(10.dp).background(MB.Red, CircleShape))
             }
