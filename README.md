@@ -64,7 +64,7 @@ Untuk memakai backend yang jalan di laptop (`docker compose up` di repo MiniBank
 ./gradlew installDebug -PapiBaseUrl=http://10.0.2.2:8080/
 ```
 
-APK siap pasang juga tersedia di setiap build GitHub Actions (tab **Actions** → build terbaru → artifact `minibank-debug-apk`).
+**Unduh APK:** halaman [Releases](https://github.com/KADAFERHIDUP/minibank-mobile/releases/latest) berisi file APK siap pasang. Rilis baru dibuat otomatis setiap tag versi (`v*`) didorong.
 
 ## Testing
 
